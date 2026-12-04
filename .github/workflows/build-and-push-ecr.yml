@@ -41,6 +41,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: recursive
+          persist-credentials: false # submodules are fetched by checkout itself; no later step uses the remote
 
       - name: Get Teleport version
         id: tp-version
@@ -148,15 +149,16 @@ jobs:
       - name: Build and push
         env:
           PRIVATE_PACKAGES_TOKEN: ${{ steps.nora.outputs.token }}
+          TAG: ${{ steps.release-number.outputs.release-number }}
         run: |
-          TAG=${{ steps.release-number.outputs.release-number }}
+          image="${ECR_REGISTRY}/${IMAGE_NAME}"
           DOCKER_BUILDKIT=1 docker build \
             --secret id=PRIVATE_PACKAGES_TOKEN,env=PRIVATE_PACKAGES_TOKEN \
-            --build-arg NEXT_PUBLIC_BUILD_COMMIT_SHA=${GITHUB_SHA} \
-            -t ${{ env.ECR_REGISTRY }}/${{ env.IMAGE_NAME }}:$TAG .
-          docker tag ${{ env.ECR_REGISTRY }}/${{ env.IMAGE_NAME }}:$TAG ${{ env.ECR_REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-          docker push ${{ env.ECR_REGISTRY }}/${{ env.IMAGE_NAME }}:$TAG
-          docker push ${{ env.ECR_REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+            --build-arg NEXT_PUBLIC_BUILD_COMMIT_SHA="${GITHUB_SHA}" \
+            -t "${image}:${TAG}" .
+          docker tag "${image}:${TAG}" "${image}:latest"
+          docker push "${image}:${TAG}"
+          docker push "${image}:latest"
 
       - name: Create GitHub release
         uses: maestra-io/github-actions/create-github-release@44017564ae3576fc8ccb3b23d0ed005bc5d5d073 # v1.102.0
